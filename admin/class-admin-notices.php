@@ -90,6 +90,36 @@ class Security_Tools_Admin_Notices {
     }
 
     /**
+     * Display the errors raised while the settings were being saved.
+     *
+     * Rendered here because core only prints them under Settings, and the
+     * security-tools-notice class keeps them visible when notices are hidden.
+     *
+     * @return bool True if at least one error was displayed
+     */
+    private function display_validation_errors() {
+        $messages = array();
+
+        foreach ( get_settings_errors() as $error ) {
+            // Only this plugin's errors: these stay visible when notices are hidden.
+            if ( 'error' === $error['type'] && 0 === strpos( $error['setting'], 'security_tools' ) ) {
+                $messages[] = $error['message'];
+            }
+        }
+
+        // A value can be sanitised twice on first save, repeating its error.
+        foreach ( array_unique( $messages ) as $message ) {
+            ?>
+            <div class="notice notice-error is-dismissible security-tools-notice">
+                <p><?php echo wp_kses_post( $message ); ?></p>
+            </div>
+            <?php
+        }
+
+        return ! empty( $messages );
+    }
+
+    /**
      * Display settings updated notice
      *
      * Shows a success notice when WordPress Settings API confirms save.
@@ -114,8 +144,8 @@ class Security_Tools_Admin_Notices {
         // Get current page slug to determine the specific message
         $current_page = Security_Tools_Utils::get_current_page_slug();
 
-        if ( Security_Tools_Utils::PAGE_GENERAL === $current_page && get_settings_errors( Security_Tools_Utils::OPTION_AUTHORIZED_ADMINS ) ) {
-            settings_errors( Security_Tools_Utils::OPTION_AUTHORIZED_ADMINS );
+        if ( $this->display_validation_errors() ) {
+            $this->cleanup_tracking_options_for_page( $current_page );
             return true;
         }
 

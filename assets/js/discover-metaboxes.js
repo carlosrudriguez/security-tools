@@ -39,8 +39,7 @@
                 metaboxes.push({
                     id: id,
                     title: title,
-                    context: context,
-                    post_type: postType
+                    context: context
                 });
             }
         });
@@ -72,8 +71,7 @@
                         metaboxes.push({
                             id: box.id,
                             title: box.title,
-                            context: location,
-                            post_type: postType
+                            context: location
                         });
                     }
                 });
@@ -83,10 +81,16 @@
         }
     }
 
+    var lastSent = '';
+
     function sendMetaboxes(metaboxes) {
-        if (!metaboxes.length) {
+        var payload = JSON.stringify(metaboxes);
+
+        // Both the load and domReady paths run; only send a changed list.
+        if (!metaboxes.length || payload === lastSent) {
             return;
         }
+        lastSent = payload;
 
         var xhr = new XMLHttpRequest();
         xhr.open('POST', ajaxurl, true);
@@ -96,7 +100,7 @@
             '&nonce=' + encodeURIComponent(config.nonce) +
             '&post_type=' + encodeURIComponent(postType) +
             '&scan_mode=' + encodeURIComponent(config.scanMode || '0') +
-            '&metaboxes=' + encodeURIComponent(JSON.stringify(metaboxes))
+            '&metaboxes=' + encodeURIComponent(payload)
         );
     }
 

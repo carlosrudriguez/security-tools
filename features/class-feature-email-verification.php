@@ -42,7 +42,6 @@ class Security_Tools_Feature_Email_Verification {
         add_filter( 'admin_email_remind_interval', array( $this, 'force_zero_interval' ), PHP_INT_MAX );
         add_filter( 'pre_option_admin_email_lifespan', array( $this, 'force_future_lifespan' ), PHP_INT_MAX );
         add_action( 'login_init', array( $this, 'redirect_admin_email_confirmation' ), 0 );
-        add_action( 'login_form_confirm_admin_email', array( $this, 'redirect_admin_email_confirmation' ), 0 );
     }
 
     /**

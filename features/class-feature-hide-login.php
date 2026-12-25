@@ -53,8 +53,8 @@ class Security_Tools_Feature_Hide_Login {
     /**
      * Constructor - Register hooks if feature is potentially active
      *
-     * Hooks are registered early (init with priority 1) to intercept requests
-     * before WordPress processes them normally.
+     * Default login routes are blocked early (init with priority 1); the custom
+     * URL is served on wp_loaded.
      *
      * @since 2.2
      */
@@ -68,12 +68,15 @@ class Security_Tools_Feature_Hide_Login {
             return;
         }
 
-        // Hook early to intercept requests before WordPress processes them
-        // Priority 1 ensures we run before most other plugins
-        add_action( 'init', array( $this, 'handle_custom_login_request' ), 1 );
+        // Serve the custom URL once WordPress has fully loaded, as wp-login.php does,
+        // so settings applied on init (such as disabled emails) cover it too.
+        add_action( 'wp_loaded', array( $this, 'handle_custom_login_request' ), PHP_INT_MAX );
 
         // Block access to default login URLs for non-authenticated users
         add_action( 'init', array( $this, 'block_default_login_access' ), 1 );
+
+        // The Customizer redirects visitors to the login URL before init.
+        add_action( 'setup_theme', array( $this, 'block_customizer_access' ), 0 );
 
         // CRITICAL: Hook into login_init to catch /login URL access
         // This fires at the very beginning of wp-login.php, before any output
@@ -128,8 +131,9 @@ class Security_Tools_Feature_Hide_Login {
         // Get the current request path
         $request_path = $this->get_request_path();
 
-        // Check if this is a request to our custom login slug
-        if ( $request_path !== $this->custom_slug ) {
+        // Check if this is a request to our custom login slug.
+        // Decoded so that non-Latin slugs, stored percent-encoded, still match.
+        if ( $request_path !== rawurldecode( $this->custom_slug ) ) {
             return;
         }
 
@@ -157,11 +161,6 @@ class Security_Tools_Feature_Hide_Login {
             return;
         }
 
-        // Don't block REST API requests
-        if ( $this->is_rest_request() ) {
-            return;
-        }
-
         // Don't block WP-CLI requests
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             return;
@@ -172,13 +171,51 @@ class Security_Tools_Feature_Hide_Login {
             return;
         }
 
+        // Check if accessing wp-admin (but not admin-ajax.php or admin-post.php).
+        // Runs before the REST exemption, which looks at the whole request URI.
+        if ( $this->is_blocked_admin_request() ) {
+            $this->trigger_404();
+        }
+
+        // The custom URL is allowed even if its query string mentions wp-login.php.
+        if ( $this->get_request_path() === rawurldecode( $this->custom_slug ) ) {
+            return;
+        }
+
+        // Don't block REST API requests or the password form of a protected post.
+        if ( $this->is_rest_request() || $this->is_post_password_request() ) {
+            return;
+        }
+
         // Check if accessing wp-login.php
         if ( $this->is_login_page_request() ) {
             $this->trigger_404();
         }
 
-        // Check if accessing wp-admin (but not admin-ajax.php or admin-post.php)
-        if ( $this->is_admin_request() && ! $this->is_allowed_admin_request() ) {
+        // These core files and redirects would send visitors to the custom URL.
+        remove_action( 'template_redirect', 'wp_redirect_admin_locations', 1000 );
+
+        global $pagenow;
+
+        // wp-register.php is not a file: the canonical redirect answers for it.
+        $is_signup_file = in_array( $pagenow, array( 'wp-signup.php', 'wp-activate.php' ), true )
+            || 'wp-register.php' === basename( $this->get_request_path() );
+
+        if ( ! is_multisite() && $is_signup_file ) {
+            $this->trigger_404();
+        }
+    }
+
+    /**
+     * Return 404 to visitors requesting customize.php
+     *
+     * @since  2.6.5
+     * @return void
+     */
+    public function block_customizer_access() {
+        global $pagenow;
+
+        if ( 'customize.php' === $pagenow && ! is_user_logged_in() ) {
             $this->trigger_404();
         }
     }
@@ -198,6 +235,7 @@ class Security_Tools_Feature_Hide_Login {
      * We allow access if:
      * - User is already logged in
      * - Request came through our custom login slug (indicated by our constant)
+     * - Request submits the password form of a protected post
      *
      * @since 2.3.1
      * @return void
@@ -214,6 +252,10 @@ class Security_Tools_Feature_Hide_Login {
             return;
         }
 
+        if ( $this->is_post_password_request() ) {
+            return;
+        }
+
         // Block all other access to wp-login.php for non-authenticated users
         // This catches /login, direct wp-login.php access, and any other method
         $this->trigger_404();
@@ -226,17 +268,16 @@ class Security_Tools_Feature_Hide_Login {
      * @return string The request path without query string
      */
     private function get_request_path() {
-        // Get the request URI
-        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+        // Only compared against known values, never output or stored.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 
         // Remove query string if present
-        $request_uri = strtok( $request_uri, '?' );
+        $request_uri = rawurldecode( (string) strtok( $request_uri, '?' ) );
 
         // Get WordPress home path
         $home_path = wp_parse_url( home_url(), PHP_URL_PATH );
-        if ( empty( $home_path ) ) {
-            $home_path = '/';
-        }
+        $home_path = empty( $home_path ) ? '/' : rawurldecode( $home_path );
 
         // Remove home path from request URI
         if ( strpos( $request_uri, $home_path ) === 0 ) {
@@ -311,45 +352,26 @@ class Security_Tools_Feature_Hide_Login {
     }
 
     /**
-     * Check if current request is for the WordPress admin area
+     * Check if the running script is an admin file visitors must not reach.
      *
-     * @since  2.2
-     * @return bool True if this is an admin request
+     * Uses the executing script, not the request URI, so a query string or an
+     * encoded path cannot disguise the request. admin-ajax.php and
+     * admin-post.php stay open for front-end forms.
+     *
+     * @since  2.6.5
+     * @return bool True if the request must be blocked
      */
-    private function is_admin_request() {
-        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+    private function is_blocked_admin_request() {
+        global $pagenow;
 
-        // Check if the request contains wp-admin
-        if ( strpos( $request_uri, 'wp-admin' ) !== false ) {
-            return true;
+        if ( in_array( $pagenow, array( 'admin-ajax.php', 'admin-post.php' ), true ) ) {
+            return false;
         }
 
-        return false;
-    }
+        // install.php and upgrade.php live in wp-admin but do not define WP_ADMIN.
+        $script_name = isset( $_SERVER['SCRIPT_NAME'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_NAME'] ) ) : '';
 
-    /**
-     * Check if this is an allowed admin request (AJAX, admin-post, etc.)
-     *
-     * These endpoints should remain accessible even for non-logged-in users
-     * as they may be used by frontend forms.
-     *
-     * @since  2.2
-     * @return bool True if this is an allowed admin request
-     */
-    private function is_allowed_admin_request() {
-        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-
-        // Allow admin-ajax.php (frontend AJAX)
-        if ( strpos( $request_uri, 'admin-ajax.php' ) !== false ) {
-            return true;
-        }
-
-        // Allow admin-post.php (frontend form submissions)
-        if ( strpos( $request_uri, 'admin-post.php' ) !== false ) {
-            return true;
-        }
-
-        return false;
+        return is_admin() || false !== strpos( $script_name, '/wp-admin/' );
     }
 
     /**
@@ -364,15 +386,32 @@ class Security_Tools_Feature_Hide_Login {
             return true;
         }
 
-        // Check the request URI for REST API path
-        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-        $rest_prefix = rest_get_url_prefix();
+        // Match the path only: a query string must not switch off the checks.
+        $pattern = '#^(index\.php/)?' . preg_quote( rest_get_url_prefix(), '#' ) . '(/|$)#';
 
-        if ( strpos( $request_uri, '/' . $rest_prefix . '/' ) !== false ) {
-            return true;
-        }
+        return 1 === preg_match( $pattern, $this->get_request_path() );
+    }
 
-        return false;
+    /**
+     * Check if the request submits the password form of a protected post.
+     *
+     * Reads the action the way wp-login.php does, so only its password handler,
+     * which always redirects and never prints the login form, can be reached.
+     *
+     * @since  2.6.5
+     * @return bool
+     */
+    private function is_post_password_request() {
+        global $pagenow;
+
+        // Core's password form carries no nonce.
+        // phpcs:disable WordPress.Security.NonceVerification
+        return 'wp-login.php' === $pagenow
+            && 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' )
+            && 'postpass' === ( $_REQUEST['action'] ?? '' )
+            && isset( $_POST['post_password'] ) && is_string( $_POST['post_password'] )
+            && ! isset( $_GET['key'] ) && ! isset( $_GET['checkemail'] );
+        // phpcs:enable WordPress.Security.NonceVerification
     }
 
     /**
@@ -496,7 +535,7 @@ class Security_Tools_Feature_Hide_Login {
 
         // Add redirect parameter if specified
         if ( ! empty( $redirect ) ) {
-            $custom_login_url = add_query_arg( 'redirect_to', $redirect, $custom_login_url );
+            $custom_login_url = add_query_arg( 'redirect_to', urlencode( $redirect ), $custom_login_url );
         }
 
         // Add reauth parameter if forcing reauthentication
@@ -520,15 +559,13 @@ class Security_Tools_Feature_Hide_Login {
         $custom_logout_url = home_url( $this->custom_slug );
         $custom_logout_url = add_query_arg( 'action', 'logout', $custom_logout_url );
 
-        // Add nonce
-        $custom_logout_url = wp_nonce_url( $custom_logout_url, 'log-out' );
-
         // Add redirect parameter if specified
         if ( ! empty( $redirect ) ) {
-            $custom_logout_url = add_query_arg( 'redirect_to', $redirect, $custom_logout_url );
+            $custom_logout_url = add_query_arg( 'redirect_to', urlencode( $redirect ), $custom_logout_url );
         }
 
-        return $custom_logout_url;
+        // Add the nonce last: it HTML-escapes the URL, as core's logout URL does.
+        return wp_nonce_url( $custom_logout_url, 'log-out' );
     }
 
     /**
@@ -544,7 +581,7 @@ class Security_Tools_Feature_Hide_Login {
         $custom_url = add_query_arg( 'action', 'lostpassword', $custom_url );
 
         if ( ! empty( $redirect ) ) {
-            $custom_url = add_query_arg( 'redirect_to', $redirect, $custom_url );
+            $custom_url = add_query_arg( 'redirect_to', urlencode( $redirect ), $custom_url );
         }
 
         return $custom_url;
@@ -608,6 +645,11 @@ class Security_Tools_Feature_Hide_Login {
             return $url;
         }
 
+        // Visitors see the password form of protected posts: it must not reveal the slug.
+        if ( 'wp-login.php?action=postpass' === ltrim( $path, '/' ) ) {
+            return $url;
+        }
+
         // Extract query string from path if present
         $query_string = '';
         if ( strpos( $path, '?' ) !== false ) {
@@ -616,6 +658,11 @@ class Security_Tools_Feature_Hide_Login {
 
         // Build new URL with custom slug
         $new_url = home_url( $this->custom_slug );
+
+        // Keep HTTPS when core asked for it, such as under FORCE_SSL_ADMIN.
+        if ( 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ) {
+            $new_url = set_url_scheme( $new_url, 'https' );
+        }
 
         // Re-add query string if present
         if ( ! empty( $query_string ) ) {
@@ -639,21 +686,46 @@ class Security_Tools_Feature_Hide_Login {
      * @return string The filtered redirect location
      */
     public function filter_wp_redirect( $location, $status ) {
-        // Check if redirecting to wp-login.php
-        if ( strpos( $location, 'wp-login.php' ) !== false ) {
-            $parsed = wp_parse_url( $location );
-            $query  = is_array( $parsed ) && isset( $parsed['query'] ) ? $parsed['query'] : '';
-
-            $new_location = home_url( $this->custom_slug );
-
-            if ( ! empty( $query ) ) {
-                $new_location .= '?' . $query;
-            }
-
-            return $new_location;
+        // The password form redirects wherever the visitor asks, so never point it at the slug.
+        if ( $this->is_post_password_request() || ! $this->is_own_login_url( $location ) ) {
+            return $location;
         }
 
-        return $location;
+        $query        = wp_parse_url( $location, PHP_URL_QUERY );
+        $new_location = home_url( $this->custom_slug );
+
+        if ( ! empty( $query ) ) {
+            $new_location .= '?' . $query;
+        }
+
+        return $new_location;
+    }
+
+    /**
+     * Check if a URL points at this site's wp-login.php.
+     *
+     * The file name appearing in a query string or on another host does not count.
+     *
+     * @since  2.6.5
+     * @param  string $url Absolute or relative URL
+     * @return bool
+     */
+    private function is_own_login_url( $url ) {
+        $path = (string) wp_parse_url( $url, PHP_URL_PATH );
+
+        if ( 'wp-login.php' !== basename( $path ) ) {
+            return false;
+        }
+
+        $host = (string) wp_parse_url( $url, PHP_URL_HOST );
+
+        if ( '' === $host ) {
+            return true;
+        }
+
+        $own_hosts = array( wp_parse_url( home_url(), PHP_URL_HOST ), wp_parse_url( site_url(), PHP_URL_HOST ) );
+
+        return in_array( strtolower( $host ), array_map( 'strtolower', $own_hosts ), true );
     }
 
     /**

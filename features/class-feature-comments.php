@@ -28,6 +28,9 @@ class Security_Tools_Feature_Comments {
      */
     public function __construct() {
         add_action( 'init', array( $this, 'maybe_disable_comments' ) );
+
+        // widgets_init fires during init, before maybe_disable_comments() runs.
+        add_action( 'widgets_init', array( $this, 'disable_widgets' ) );
     }
 
     /**
@@ -58,8 +61,9 @@ class Security_Tools_Feature_Comments {
         add_filter( 'xmlrpc_methods', array( $this, 'disable_xmlrpc_pingbacks' ) );
         add_filter( 'rest_endpoints', array( $this, 'disable_rest_comments' ) );
 
-        // Remove widgets
-        add_action( 'widgets_init', array( $this, 'disable_widgets' ), 1 );
+        // Front-end and admin output
+        add_action( 'wp_before_admin_bar_render', array( $this, 'remove_admin_bar_comments' ) );
+        add_filter( 'render_block_core/latest-comments', '__return_empty_string' );
 
         // Close comments on all existing posts once after enabling.
         add_action( 'admin_init', array( $this, 'ensure_comments_closed' ) );
@@ -99,9 +103,6 @@ class Security_Tools_Feature_Comments {
         // Remove menu items
         remove_menu_page( 'edit-comments.php' );
         remove_submenu_page( 'options-general.php', 'options-discussion.php' );
-
-        // Remove from admin bar
-        add_action( 'wp_before_admin_bar_render', array( $this, 'remove_admin_bar_comments' ) );
 
         // Remove dashboard widget
         add_action( 'wp_dashboard_setup', array( $this, 'remove_dashboard_widget' ), 999 );
@@ -199,7 +200,9 @@ class Security_Tools_Feature_Comments {
      * @since 1.2
      */
     public function disable_widgets() {
-        unregister_widget( 'WP_Widget_Recent_Comments' );
+        if ( Security_Tools_Utils::get_bool_option( Security_Tools_Utils::OPTION_DISABLE_COMMENTS ) ) {
+            unregister_widget( 'WP_Widget_Recent_Comments' );
+        }
     }
 
     /**
@@ -239,6 +242,11 @@ class Security_Tools_Feature_Comments {
         $wpdb->query(
             "UPDATE {$wpdb->posts} SET comment_status = 'closed', ping_status = 'closed' WHERE post_status = 'publish' AND (comment_status <> 'closed' OR ping_status <> 'closed')"
         );
+
+        // Persistent object caches would otherwise keep serving the old status.
+        foreach ( $posts_to_close as $post ) {
+            clean_post_cache( (int) $post->ID );
+        }
     }
 
     /**
@@ -284,6 +292,8 @@ class Security_Tools_Feature_Comments {
                 array( '%s', '%s' ),
                 array( '%d' )
             );
+
+            clean_post_cache( $post_id );
         }
 
         delete_option( Security_Tools_Utils::OPTION_COMMENTS_STATUS_BACKUP );

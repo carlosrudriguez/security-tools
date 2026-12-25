@@ -375,7 +375,11 @@ class Security_Tools_Admin_Sanitization {
                 ? sanitize_title( wp_unslash( $_POST[ Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG ] ) )
                 : sanitize_title( get_option( Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG, '' ) );
 
-            if ( '' === $posted_slug ) {
+            // Already on with a saved slug: the slug sanitiser keeps it and reports why.
+            $is_already_on = Security_Tools_Utils::get_bool_option( Security_Tools_Utils::OPTION_HIDE_LOGIN_ENABLED )
+                && '' !== get_option( Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG, '' );
+
+            if ( '' === $posted_slug && ! $is_already_on ) {
                 add_settings_error(
                     Security_Tools_Utils::OPTION_HIDE_LOGIN_ENABLED,
                     'missing_login_slug',
@@ -409,6 +413,20 @@ class Security_Tools_Admin_Sanitization {
     public function sanitize_hide_login_slug( $input ) {
         $existing  = get_option( Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG, '' );
         $sanitized = sanitize_title( $input );
+
+        // Never leave protection switched on without a URL to log in through.
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by Settings API.
+        // (The toggle is saved first, so a rejected activation reads as off here.)
+        if ( '' === $sanitized && '' !== $existing && ! empty( $_POST[ Security_Tools_Utils::OPTION_HIDE_LOGIN_ENABLED ] )
+            && Security_Tools_Utils::get_bool_option( Security_Tools_Utils::OPTION_HIDE_LOGIN_ENABLED ) ) {
+            add_settings_error(
+                Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG,
+                'empty_slug',
+                __( 'The login slug cannot be empty while Hide Login is enabled. The previous slug was kept.', 'security-tools' ),
+                'error'
+            );
+            return $existing;
+        }
 
         // List of reserved WordPress slugs that should not be used
         $reserved_slugs = array(
@@ -448,7 +466,8 @@ class Security_Tools_Admin_Sanitization {
         }
 
         // Check if slug conflicts with an existing page or post
-        $existing_page = get_page_by_path( $sanitized, OBJECT, array( 'page', 'post' ) );
+        // An empty path would match drafts, which have no slug yet.
+        $existing_page = '' === $sanitized ? null : get_page_by_path( $sanitized, OBJECT, array( 'page', 'post' ) );
         if ( $existing_page ) {
             add_settings_error(
                 Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG,

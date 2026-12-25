@@ -46,7 +46,7 @@ class Security_Tools_Admin_Page {
     public function render_general() {
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - General</h1>
+            <h1 class="is-hidden">Security Tools - General</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -87,7 +87,7 @@ class Security_Tools_Admin_Page {
         $login_logo_url = get_option( Security_Tools_Utils::OPTION_LOGIN_LOGO_URL, '' );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Branding</h1>
+            <h1 class="is-hidden">Security Tools - Branding</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -122,7 +122,7 @@ class Security_Tools_Admin_Page {
     public function render_system_controls() {
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - System Controls</h1>
+            <h1 class="is-hidden">Security Tools - System Controls</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -148,7 +148,7 @@ class Security_Tools_Admin_Page {
         $hidden_admins = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_ADMINS );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Administrators</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Administrators</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -174,7 +174,7 @@ class Security_Tools_Admin_Page {
         $hidden_plugins = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_PLUGINS );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Plugins</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Plugins</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -200,7 +200,7 @@ class Security_Tools_Admin_Page {
         $hidden_themes = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_THEMES );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Themes</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Themes</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -226,7 +226,7 @@ class Security_Tools_Admin_Page {
         $hidden_widgets = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_WIDGETS );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Widgets</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Widgets</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -254,7 +254,7 @@ class Security_Tools_Admin_Page {
         $hidden_admin_bar_css = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR_CSS );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Admin Bar Items</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Admin Bar Items</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -283,7 +283,7 @@ class Security_Tools_Admin_Page {
         $hidden_metaboxes = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_METABOXES );
         ?>
         <div class="wrap security-tools-page">
-            <h1 style="display: none;">Security Tools - Hidden Metaboxes</h1>
+            <h1 class="is-hidden">Security Tools - Hidden Metaboxes</h1>
             <?php $this->render_header(); ?>
             <?php $this->render_tab_navigation(); ?>
             
@@ -414,7 +414,6 @@ class Security_Tools_Admin_Page {
             __( 'Choose which administrators can manage Security Tools. New administrators remain disabled until you enable them. At least one administrator must retain access.', 'security-tools' )
         );
         ?>
-        <input type="hidden" name="security_tools_authorized_admins_rendered" value="1">
         <div class="security-tools-enhanced-table">
             <table class="wp-list-table widefat fixed striped">
                 <thead>
@@ -484,7 +483,7 @@ class Security_Tools_Admin_Page {
                 <p class="control-warning">
                     <strong><?php esc_html_e( 'Warning: All hidden administrators, plugins, themes, widgets, and other settings will be cleared.', 'security-tools' ); ?></strong>
                 </p>
-                <form method="post" action="" style="margin-top: 15px;">
+                <form method="post" action="" class="security-tools-spaced-top">
                     <input type="hidden" name="security_tools_reset" value="1">
                     <?php wp_nonce_field( 'security_tools_reset_action', 'security_tools_reset_nonce' ); ?>
                     <input type="submit" class="security-tools-reset" value="<?php esc_attr_e( 'Reset All Settings', 'security-tools' ); ?>">
@@ -603,9 +602,9 @@ class Security_Tools_Admin_Page {
                                        value="<?php echo esc_attr( $logo_id ); ?>" />
                                 
                                 <!-- Logo preview container -->
-                                <div id="login-logo-preview" class="security-tools-logo-preview" <?php echo empty( $logo_image_url ) ? 'style="display:none;"' : ''; ?>>
+                                <div id="login-logo-preview" class="security-tools-logo-preview<?php echo empty( $logo_image_url ) ? ' is-hidden' : ''; ?>">
                                     <?php if ( ! empty( $logo_image_url ) ) : ?>
-                                        <img src="<?php echo esc_url( $logo_image_url ); ?>" alt="<?php esc_attr_e( 'Login logo preview', 'security-tools' ); ?>" style="max-width: 300px; height: auto;" />
+                                        <img src="<?php echo esc_url( $logo_image_url ); ?>" alt="<?php esc_attr_e( 'Login logo preview', 'security-tools' ); ?>" />
                                     <?php endif; ?>
                                 </div>
                                 
@@ -614,7 +613,7 @@ class Security_Tools_Admin_Page {
                                     <button type="button" id="upload-login-logo" class="button button-secondary">
                                         <?php echo empty( $logo_id ) ? esc_html__( 'Select Logo', 'security-tools' ) : esc_html__( 'Change Logo', 'security-tools' ); ?>
                                     </button>
-                                    <button type="button" id="remove-login-logo" class="button button-link-delete" <?php echo empty( $logo_id ) ? 'style="display:none;"' : ''; ?>>
+                                    <button type="button" id="remove-login-logo" class="button button-link-delete<?php echo empty( $logo_id ) ? ' is-hidden' : ''; ?>">
                                         <?php esc_html_e( 'Remove Logo', 'security-tools' ); ?>
                                     </button>
                                 </div>
@@ -741,7 +740,7 @@ class Security_Tools_Admin_Page {
         $custom_login_url   = Security_Tools_Feature_Hide_Login::get_custom_login_url();
         $custom_login_url   = false === $custom_login_url ? '' : $custom_login_url;
         ?>
-        <div class="security-tools-section-header" style="margin-top: 30px;">
+        <div class="security-tools-section-header is-subsection">
             <h2><?php esc_html_e( 'Login Security', 'security-tools' ); ?></h2>
         </div>
         <div class="security-tools-table-description">
@@ -768,21 +767,20 @@ class Security_Tools_Admin_Page {
                     <?php esc_html_e( 'When enabled, the default wp-login.php and wp-admin (for non-logged users) will return a 404 error. Only the custom URL below will work for logging in.', 'security-tools' ); ?>
                 </p>
 
-                <table class="form-table" style="margin-top: 15px;">
+                <table class="form-table security-tools-spaced-top">
                     <tr>
                         <th scope="row">
                             <label for="hide-login-slug"><?php esc_html_e( 'Custom Login Slug', 'security-tools' ); ?></label>
                         </th>
                         <td>
-                            <div style="display: flex; align-items: center; gap: 5px;">
+                            <div class="security-tools-slug-field">
                                 <code><?php echo esc_html( home_url( '/' ) ); ?></code>
                                 <input type="text" 
                                        id="hide-login-slug"
                                        name="<?php echo esc_attr( Security_Tools_Utils::OPTION_HIDE_LOGIN_SLUG ); ?>"
                                        value="<?php echo esc_attr( $hide_login_slug ); ?>"
                                        class="regular-text"
-                                       placeholder="<?php esc_attr_e( 'my-secret-login', 'security-tools' ); ?>"
-                                       style="max-width: 200px;" />
+                                       placeholder="<?php esc_attr_e( 'my-secret-login', 'security-tools' ); ?>" />
                             </div>
                             <p class="control-info">
                                 <?php esc_html_e( 'Enter a custom slug for your login page. Use only lowercase letters, numbers, and hyphens.', 'security-tools' ); ?>
@@ -796,7 +794,7 @@ class Security_Tools_Admin_Page {
                 </table>
 
                 <?php if ( $hide_login_enabled && ! empty( $hide_login_slug ) ) : ?>
-                    <p class="control-warning" style="margin-top: 15px;">
+                    <p class="control-warning security-tools-spaced-top">
                         <strong>
                             <?php
                             printf(
@@ -811,7 +809,7 @@ class Security_Tools_Admin_Page {
                         <strong><?php esc_html_e( 'Important: Bookmark this URL! If you forget it, you will need to disable this feature via FTP or database.', 'security-tools' ); ?></strong>
                     </p>
                 <?php elseif ( $hide_login_enabled && empty( $hide_login_slug ) ) : ?>
-                    <p class="control-warning" style="margin-top: 15px;">
+                    <p class="control-warning security-tools-spaced-top">
                         <strong><?php esc_html_e( 'Warning: Feature is enabled but no custom slug is set. Please enter a custom slug above.', 'security-tools' ); ?></strong>
                     </p>
                 <?php endif; ?>
@@ -879,8 +877,8 @@ class Security_Tools_Admin_Page {
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="username">Username <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="email">Email <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header">Username <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header">Email <span class="sort-indicator">⇅</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -914,9 +912,9 @@ class Security_Tools_Admin_Page {
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="plugin-name">Plugin Name <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="status" style="width:100px">Status <span class="sort-indicator">⇅</span></th>
-                        <th style="width:80px">Version</th>
+                        <th class="sortable-header">Plugin Name <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header security-tools-col-status">Status <span class="sort-indicator">⇅</span></th>
+                        <th class="security-tools-col-version">Version</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -955,9 +953,9 @@ class Security_Tools_Admin_Page {
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="theme-name">Theme Name <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="status" style="width:100px">Status <span class="sort-indicator">⇅</span></th>
-                        <th style="width:80px">Version</th>
+                        <th class="sortable-header">Theme Name <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header security-tools-col-status">Status <span class="sort-indicator">⇅</span></th>
+                        <th class="security-tools-col-version">Version</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1017,8 +1015,8 @@ class Security_Tools_Admin_Page {
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="widget-name">Widget Name <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="context" style="width:120px">Context <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header">Widget Name <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header security-tools-col-context">Context <span class="sort-indicator">⇅</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1048,13 +1046,17 @@ class Security_Tools_Admin_Page {
         $items   = $feature ? $feature->get_available_items() : array();
         $this->render_section_header( 'Hidden Admin Bar Items', 'Items hidden from the backend admin bar.' );
         ?>
+        <?php // Hidden items that this request did not register have no row; keep them hidden on save. ?>
+        <?php foreach ( array_diff( $hidden, array_keys( $items ) ) as $id ) : ?>
+            <input type="hidden" name="<?php echo esc_attr( Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR ); ?>[]" value="<?php echo esc_attr( $id ); ?>">
+        <?php endforeach; ?>
         <div class="security-tools-enhanced-table" data-table-type="admin-bar">
             <table class="wp-list-table widefat fixed striped">
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="item-name">Item Name <span class="sort-indicator">⇅</span></th>
-                        <th style="width:220px">Item ID</th>
+                        <th class="sortable-header">Item Name <span class="sort-indicator">⇅</span></th>
+                        <th class="security-tools-col-item-id">Item ID</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1084,7 +1086,7 @@ class Security_Tools_Admin_Page {
      */
     private function render_admin_bar_css_section( $hidden_css ) {
         ?>
-        <div class="security-tools-section-header" style="margin-top: 30px;">
+        <div class="security-tools-section-header is-subsection">
             <h2><?php esc_html_e( 'Hide by CSS ID', 'security-tools' ); ?></h2>
         </div>
         <div class="security-tools-table-description">
@@ -1098,7 +1100,7 @@ class Security_Tools_Admin_Page {
                 <h2><?php esc_html_e( 'CSS Element IDs', 'security-tools' ); ?></h2>
             </div>
             <div class="security-tools-legend-content">
-                <p class="control-info" style="margin-top: 0;">
+                <p class="control-info">
                     <?php esc_html_e( 'Enter the CSS ID of admin bar elements you want to hide. You can find these IDs by inspecting the admin bar in your browser\'s developer tools.', 'security-tools' ); ?>
                 </p>
                 <p class="control-info">
@@ -1185,7 +1187,7 @@ class Security_Tools_Admin_Page {
                 <h2><?php esc_html_e( 'Scan for Metaboxes', 'security-tools' ); ?></h2>
             </div>
             <div class="security-tools-legend-content">
-                <p class="control-info" style="margin-top: 0;">
+                <p class="control-info">
                     <?php 
                     printf(
                         /* translators: %d: Number of discovered metaboxes */
@@ -1207,9 +1209,9 @@ class Security_Tools_Admin_Page {
                 </div>
 
                 <!-- Progress bar (hidden by default) -->
-                <div id="security-tools-scan-progress" class="security-tools-scan-progress" style="display: none;">
+                <div id="security-tools-scan-progress" class="security-tools-scan-progress is-hidden">
                     <div class="security-tools-progress-bar">
-                        <div class="security-tools-progress-fill" style="width: 0%;"></div>
+                        <div class="security-tools-progress-fill"></div>
                     </div>
                     <p class="security-tools-progress-text">
                         <?php esc_html_e( 'Scanning...', 'security-tools' ); ?>
@@ -1218,8 +1220,8 @@ class Security_Tools_Admin_Page {
                 </div>
 
                 <!-- Hidden iframe container for scanning -->
-                <div id="security-tools-scan-frame-container" style="display: none;">
-                    <iframe id="security-tools-scan-frame" name="security-tools-scan-frame" style="width: 1px; height: 1px; position: absolute; left: -9999px;"></iframe>
+                <div id="security-tools-scan-frame-container" class="is-hidden">
+                    <iframe id="security-tools-scan-frame" name="security-tools-scan-frame" class="security-tools-scan-frame"></iframe>
                 </div>
             </div>
         </div>
@@ -1261,33 +1263,25 @@ class Security_Tools_Admin_Page {
                 <thead>
                     <tr>
                         <?php $this->render_select_all_toggle_header(); ?>
-                        <th class="sortable-header" data-column="element-name">Element Name <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="context" style="width:120px">Context <span class="sort-indicator">⇅</span></th>
-                        <th class="sortable-header" data-column="post-type" style="width:150px">Post Type <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header">Element Name <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header security-tools-col-context">Context <span class="sort-indicator">⇅</span></th>
+                        <th class="sortable-header security-tools-col-post-type">Post Type <span class="sort-indicator">⇅</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if ( empty( $metaboxes ) ) : ?>
+                    <?php foreach ( $metaboxes as $id => $data ) : ?>
                         <tr>
-                            <td colspan="4" style="text-align: center; padding: 20px;">
-                                <?php esc_html_e( 'No metaboxes detected yet. Edit a post or page to automatically discover metaboxes, or use the "Scan for Metaboxes" button above.', 'security-tools' ); ?>
+                            <?php $this->render_toggle_cell( Security_Tools_Utils::OPTION_HIDDEN_METABOXES, $id, in_array( $id, $hidden, true ), $data['title'] ); ?>
+                            <td>
+                                <strong><?php echo esc_html( $data['title'] ); ?></strong>
+                                <?php if ( $data['title'] === $id ) : ?>
+                                    <br><small class="description"><?php esc_html_e( '(Title not available)', 'security-tools' ); ?></small>
+                                <?php endif; ?>
                             </td>
+                            <td><?php echo esc_html( ucfirst( $data['context'] ) ); ?></td>
+                            <td><?php echo esc_html( $data['post_type'] ); ?></td>
                         </tr>
-                    <?php else : ?>
-                        <?php foreach ( $metaboxes as $id => $data ) : ?>
-                            <tr>
-                                <?php $this->render_toggle_cell( Security_Tools_Utils::OPTION_HIDDEN_METABOXES, $id, in_array( $id, $hidden, true ), $data['title'] ); ?>
-                                <td>
-                                    <strong><?php echo esc_html( $data['title'] ); ?></strong>
-                                    <?php if ( $data['title'] === $id ) : ?>
-                                        <br><small class="description"><?php esc_html_e( '(Title not available)', 'security-tools' ); ?></small>
-                                    <?php endif; ?>
-                                </td>
-                                <td><?php echo esc_html( ucfirst( $data['context'] ) ); ?></td>
-                                <td><?php echo esc_html( $data['post_type'] ); ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                    <?php endforeach; ?>
                 </tbody>
             </table>
         </div>

@@ -30,7 +30,7 @@
         // Initialize Admin Bar CSS ID tokenfield (Admin Bar page)
         initializeAdminBarCssTokenfield();
 
-        // Initialize Metabox Scanner (Elements page)
+        // Initialize Metabox Scanner (Metaboxes page)
         initializeMetaboxScanner();
     });
 
@@ -116,7 +116,7 @@
                 
                 // Show remove button
                 if (removeButton) {
-                    removeButton.style.display = 'inline-block';
+                    removeButton.classList.remove('is-hidden');
                 }
             });
 
@@ -137,13 +137,13 @@
 
                 // Hide and clear the preview
                 if (previewContainer) {
-                    previewContainer.style.display = 'none';
+                    previewContainer.classList.add('is-hidden');
                     previewContainer.innerHTML = '';
                 }
 
                 // Update button text and hide remove button
                 uploadButton.textContent = securityToolsMedia.selectButton || 'Select Logo';
-                removeButton.style.display = 'none';
+                removeButton.classList.add('is-hidden');
             });
         }
     }
@@ -165,13 +165,11 @@
         if (!img) {
             img = document.createElement('img');
             img.alt = 'Login logo preview';
-            img.style.maxWidth = '300px';
-            img.style.height = 'auto';
             container.appendChild(img);
         }
 
         img.src = imageUrl;
-        container.style.display = 'block';
+        container.classList.remove('is-hidden');
     }
 
     /**
@@ -267,7 +265,7 @@
 
         // Reset all headers
         allHeaders.forEach(function(h) {
-            h.classList.remove('sorted', 'desc');
+            h.classList.remove('sorted');
             h.dataset.sort = 'none';
             var otherIndicator = h.querySelector('.sort-indicator');
             if (otherIndicator) {
@@ -279,7 +277,6 @@
         var newSort = 'asc';
         if (currentSort === 'asc') {
             newSort = 'desc';
-            clickedHeader.classList.add('desc');
             indicator.textContent = '↓';
         } else {
             indicator.textContent = '↑';
@@ -438,9 +435,9 @@
                 // Highlight existing token briefly
                 var existingToken = findTokenByValue(value);
                 if (existingToken) {
-                    existingToken.style.borderColor = '#dc3232';
+                    existingToken.classList.add('is-duplicate');
                     setTimeout(function() {
-                        existingToken.style.borderColor = '';
+                        existingToken.classList.remove('is-duplicate');
                     }, 500);
                 }
                 return;
@@ -536,7 +533,7 @@
      * ==========================================================================
      * METABOX SCANNER
      * ==========================================================================
-     * Handles the manual metabox scanning functionality on the Elements page.
+     * Handles the manual metabox scanning functionality on the Metaboxes page.
      * Loads post edit screens in a hidden iframe to trigger metabox discovery.
      * @since 2.5
      */
@@ -558,7 +555,7 @@
         var scanTotal = document.getElementById('security-tools-scan-total');
         var scanFrame = document.getElementById('security-tools-scan-frame');
 
-        // Exit if elements don't exist (not on Elements page)
+        // Exit if elements don't exist (not on Metaboxes page)
         if (!scanButton || !scanFrame || typeof securityToolsScan === 'undefined') {
             return;
         }
@@ -581,9 +578,14 @@
             scanButton.disabled = true;
             scanButton.textContent = securityToolsScan.strings.scanning;
 
+            // Clear any error left by a previous attempt
+            if (scanStatus) {
+                scanStatus.classList.remove('is-error');
+            }
+
             // Show progress bar
             if (scanProgress) {
-                scanProgress.style.display = 'block';
+                scanProgress.classList.remove('is-hidden');
             }
 
             // Start scan via AJAX (clears existing discovered metaboxes)
@@ -690,10 +692,13 @@
          * @param {string} url - The URL to load
          */
         function loadFrameAndContinue(url) {
+            var fallbackTimer;
+
             // Set up load handler
             var loadHandler = function() {
+                clearTimeout(fallbackTimer);
                 scanFrame.removeEventListener('load', loadHandler);
-                
+
                 // Wait a bit for the discovery script to run and send its AJAX
                 setTimeout(function() {
                     currentIndex++;
@@ -703,9 +708,8 @@
 
             scanFrame.addEventListener('load', loadHandler);
 
-            // Set a timeout in case the frame fails to load
-            setTimeout(function() {
-                // If we're still on the same index after 10 seconds, move on
+            // Move on if the frame has not loaded after 10 seconds
+            fallbackTimer = setTimeout(function() {
                 scanFrame.removeEventListener('load', loadHandler);
                 if (currentIndex < totalTypes && isScanning) {
                     currentIndex++;
@@ -727,17 +731,21 @@
             xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
             xhr.onreadystatechange = function() {
                 if (xhr.readyState === 4) {
-                    var discoveredCount = 0;
+                    var response = null;
                     if (xhr.status === 200) {
                         try {
-                            var response = JSON.parse(xhr.responseText);
-                            if (response.success && response.data.count !== undefined) {
-                                discoveredCount = response.data.count;
-                            }
+                            response = JSON.parse(xhr.responseText);
                         } catch (e) {
-                            // Ignore parse errors
+                            // Handled as a failed scan below
                         }
                     }
+
+                    if (!response || !response.success) {
+                        scanError();
+                        return;
+                    }
+
+                    var discoveredCount = response.data.count || 0;
 
                     // Show completion message
                     if (scanStatus) {
@@ -778,11 +786,11 @@
             
             if (scanStatus) {
                 scanStatus.textContent = securityToolsScan.strings.error;
-                scanStatus.style.color = '#dc3232';
+                scanStatus.classList.add('is-error');
             }
 
             if (scanProgress) {
-                scanProgress.style.display = 'none';
+                scanProgress.classList.add('is-hidden');
             }
         }
 

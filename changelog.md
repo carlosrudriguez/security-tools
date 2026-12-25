@@ -4,6 +4,51 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.6.5] - 2026-12-24
+
+### Summary
+
+Security and reliability release, following a full audit of the plugin.
+
+### Security
+
+- **Administrator access:** administrators without Security Tools access can no longer change its settings through the All Settings screen or with a crafted `options.php` request.
+- **Hide Login:** visitors now get a 404 from more routes that exposed the custom URL or the admin, including `customize.php`, `wp-signup.php`, `wp-activate.php` and `wp-register.php`. A query string can no longer switch off the blocking.
+- **Plugin controls:** activating or deactivating a single plugin is now refused over REST and AJAX too.
+- **Theme controls:** the Customizer is now refused, including its preview and save requests.
+- **Self hiding:** the loader no longer appears in Tools > Site Health > Info.
+- **Admin bar:** the list of hidden items is no longer printed for visitors.
+
+### Fixed
+
+- **Hide Login**
+  - Password-protected posts can be unlocked again, without revealing the custom URL.
+  - The custom URL now loads once WordPress is ready, so settings such as Disable Emails also apply there.
+  - Custom URLs in non-Latin scripts now work.
+  - Redirects keep their destination, and links to `wp-login.php` on other sites are left alone.
+  - An empty login slug can no longer leave the protection on without a way to log in.
+- **Disable Comments:** the Recent Comments widget, the Latest Comments block and the front end admin bar comments icon are now removed. Closing comments also clears cached posts.
+- **Disable Updates:** update cron events stay unscheduled, and the Plugins, Themes and Updates screens no longer check for updates.
+- **Metaboxes:** a manual scan now only adds to the list and no longer drops entries. A failed scan shows an error, and the CSS fallback now loads.
+- **Settings:** validation errors now appear on each Security Tools page.
+- **Hide controls:** hidden widgets keep their names in the list, and hidden admin bar items are preserved when you save.
+- **Hidden administrators:** corrected the counts on the Users screen and avoided a fatal error when another plugin queries users early.
+- **Admin Bar CSS IDs:** IDs with non-ASCII characters are now handled correctly.
+
+### Accessibility and cleanup
+
+- The toggle switches work with the keyboard.
+- Removed unused code and inline styles.
+
+### Upgrade notes
+
+- With Disable Plugin Controls or Disable Theme Controls on, the refusals above now apply. Turn the control off first if you need to make such a change.
+- Disable Theme Controls no longer removes the `edit_css` capability, so saved block CSS is left alone.
+- Entries from removed plugins can now stay in the Metaboxes list.
+- With Disable Comments on, opening the Widgets screen may remove a Recent Comments widget from its sidebar. Add it again if you later allow comments.
+
+---
+
 ## [2.6.4] - 2026-09-28
 
 ### Administrator access

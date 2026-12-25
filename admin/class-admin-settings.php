@@ -387,24 +387,4 @@ class Security_Tools_Admin_Settings {
         );
     }
 
-    /**
-     * ==========================================================================
-     * HELPER METHODS
-     * ==========================================================================
-     */
-
-    /**
-     * Get the settings group for a specific page slug
-     *
-     * Maps page slugs to their corresponding settings group constant.
-     * Useful for forms that need to know which group to use.
-     *
-     * @since  2.0
-     * @since  2.1 Added General settings group mapping
-     * @param  string $page_slug The page slug
-     * @return string|false The settings group name or false if not found
-     */
-    public static function get_settings_group_for_page( $page_slug ) {
-        return Security_Tools_Utils::get_settings_group_for_page( $page_slug );
-    }
 }

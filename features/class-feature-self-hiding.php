@@ -34,6 +34,27 @@ class Security_Tools_Feature_Self_Hiding {
 
         // Hide MU plugins tab
         add_action( 'admin_enqueue_scripts', array( $this, 'hide_mu_plugins_tab' ) );
+
+        // Hide the loader from Tools > Site Health > Info
+        add_filter( 'debug_information', array( $this, 'hide_from_site_health' ) );
+    }
+
+    /**
+     * Remove the loader from the Site Health must-use plugin list
+     *
+     * @since 2.6.5
+     * @param array $info Debug information sections.
+     * @return array
+     */
+    public function hide_from_site_health( $info ) {
+        $mu_plugins = get_mu_plugins();
+
+        if ( isset( $mu_plugins['security-tools-loader.php'] ) ) {
+            $field = sanitize_text_field( $mu_plugins['security-tools-loader.php']['Name'] );
+            unset( $info['wp-mu-plugins']['fields'][ $field ] );
+        }
+
+        return $info;
     }
 
     /**

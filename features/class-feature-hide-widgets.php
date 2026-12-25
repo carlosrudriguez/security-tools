@@ -229,7 +229,11 @@ class Security_Tools_Feature_Hide_Widgets {
         }
 
         $wp_meta_boxes['dashboard'] = array();
+
+        // Hidden widgets must still be listed with their real titles and contexts.
+        remove_action( 'wp_dashboard_setup', array( $this, 'remove_widgets' ), 999 );
         wp_dashboard_setup();
+        add_action( 'wp_dashboard_setup', array( $this, 'remove_widgets' ), 999 );
 
         if ( $previous_screen ) {
             set_current_screen( $previous_screen );

@@ -49,6 +49,12 @@
     --st-primary: #2271b1;
     --st-primary-dark: #1d5f96;
     --st-primary-darker: #1a5280;
+    --st-primary-light: #1e8cbe;
+
+    /* Danger Colors */
+    --st-danger: #dc3232;
+    --st-danger-text: #b32d2e;
+    --st-danger-text-hover: #a00;
 
     /* Reset Button Colors */
     --st-reset-start: #858f98;
@@ -62,6 +68,8 @@
     --st-shadow-card: 0 1px 3px rgba(0,0,0,0.1);
     --st-shadow-card-hover: 0 2px 6px rgba(0,0,0,0.15);
     --st-shadow-switch: 0 2px 4px rgba(0,0,0,0.2);
+    --st-shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+    --st-progress-stripe: rgba(255, 255, 255, 0.15);
     --st-shadow-btn-primary: 0 2px 4px rgba(34, 113, 177, 0.3);
     --st-shadow-btn-primary-hover: 0 3px 8px rgba(34, 113, 177, 0.4);
     --st-shadow-btn-reset: 0 2px 4px rgba(108, 117, 125, 0.3);
@@ -311,6 +319,7 @@ p.security-tools-author {
  */
 
 .control-switch {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -319,7 +328,18 @@ p.security-tools-author {
 }
 
 .control-switch input[type="checkbox"] {
-    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--st-switch-width);
+    height: var(--st-switch-height);
+    margin: 0;
+    opacity: 0;
+}
+
+.control-switch input:focus-visible + .control-slider {
+    outline: 2px solid var(--st-primary);
+    outline-offset: 2px;
 }
 
 .control-slider {
@@ -354,24 +374,7 @@ p.security-tools-author {
 }
 
 .security-tools-row-switch {
-    position: relative;
     margin-bottom: 0;
-}
-
-.security-tools-row-switch input[type="checkbox"] {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: var(--st-switch-width);
-    height: var(--st-switch-height);
-    margin: 0;
-    opacity: 0;
-}
-
-.security-tools-row-switch input:focus-visible + .control-slider {
-    outline: 2px solid var(--st-primary);
-    outline-offset: 2px;
 }
 
 .security-tools-row-switch .select-all-checkbox:indeterminate + .control-slider {
@@ -482,7 +485,6 @@ p.security-tools-author {
     letter-spacing: 0.5px;
 }
 
-.widefat th.sortable,
 .widefat th.sorted {
     background: var(--st-bg-table-row-sorted);
 }
@@ -595,10 +597,6 @@ p.security-tools-author {
     box-shadow: var(--st-shadow-btn-primary-hover);
 }
 
-.security-tools-submit:active {
-    transform: translateY(0);
-}
-
 .security-tools-reset {
     background: linear-gradient(135deg, var(--st-reset-start) 0%, var(--st-reset-end) 100%);
     border: none;
@@ -617,10 +615,6 @@ p.security-tools-author {
 .security-tools-reset:hover {
     background: linear-gradient(135deg, var(--st-reset-hover-start) 0%, var(--st-reset-hover-end) 100%);
     box-shadow: var(--st-shadow-btn-reset-hover);
-}
-
-.security-tools-reset:active {
-    transform: translateY(0);
 }
 
 /* =============================================================================
@@ -662,13 +656,13 @@ p.security-tools-author {
 }
 
 .security-tools-media-buttons .button-link-delete {
-    color: #b32d2e;
+    color: var(--st-danger-text);
     text-decoration: none;
     padding: 0 10px;
 }
 
 .security-tools-media-buttons .button-link-delete:hover {
-    color: #a00;
+    color: var(--st-danger-text-hover);
     background: none;
 }
 
@@ -694,17 +688,6 @@ p.security-tools-author {
     border: 1px solid var(--st-border-default);
     border-radius: 4px;
     margin-bottom: 12px;
-}
-
-.security-tools-token-container:empty {
-    min-height: 36px;
-}
-
-.security-tools-token-container:empty::before {
-    content: attr(data-empty-message);
-    color: var(--st-text-muted);
-    font-style: italic;
-    font-size: var(--st-font-small);
 }
 
 /* Individual Token/Chip */
@@ -754,8 +737,12 @@ p.security-tools-author {
     transition: all 0.2s ease;
 }
 
+.security-tools-token.is-duplicate {
+    border: 1px solid var(--st-danger);
+}
+
 .security-tools-token .token-remove:hover {
-    background: #dc3232;
+    background: var(--st-danger);
     color: var(--st-bg-page);
 }
 
@@ -846,13 +833,13 @@ p.security-tools-author {
     border-radius: 10px;
     overflow: hidden;
     border: 1px solid var(--st-border-input);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--st-shadow-inset);
 }
 
 /* Progress Bar Fill */
 .security-tools-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--st-primary), #1e8cbe);
+    background: linear-gradient(90deg, var(--st-primary), var(--st-primary-light));
     border-radius: 10px;
     transition: width 0.3s ease;
     position: relative;
@@ -868,11 +855,11 @@ p.security-tools-author {
     bottom: 0;
     background: linear-gradient(
         -45deg,
-        rgba(255, 255, 255, 0.15) 25%,
+        var(--st-progress-stripe) 25%,
         transparent 25%,
         transparent 50%,
-        rgba(255, 255, 255, 0.15) 50%,
-        rgba(255, 255, 255, 0.15) 75%,
+        var(--st-progress-stripe) 50%,
+        var(--st-progress-stripe) 75%,
         transparent 75%,
         transparent
     );
@@ -895,4 +882,66 @@ p.security-tools-author {
     font-size: var(--st-font-small);
     color: var(--st-text-secondary);
     text-align: center;
+}
+
+/* =============================================================================
+ * LAYOUT AND STATE MODIFIERS
+ * =============================================================================
+ */
+
+.security-tools-page .is-hidden {
+    display: none;
+}
+
+.security-tools-section-header.is-subsection {
+    margin-top: 30px;
+}
+
+.security-tools-page .security-tools-spaced-top {
+    margin-top: 15px;
+}
+
+.security-tools-slug-field {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.security-tools-page .security-tools-slug-field input[type="text"] {
+    max-width: 200px;
+}
+
+.security-tools-page th.security-tools-col-version {
+    width: 80px;
+}
+
+.security-tools-page th.security-tools-col-status {
+    width: 100px;
+}
+
+.security-tools-page th.security-tools-col-context {
+    width: 120px;
+}
+
+.security-tools-page th.security-tools-col-post-type {
+    width: 150px;
+}
+
+.security-tools-page th.security-tools-col-item-id {
+    width: 220px;
+}
+
+.security-tools-progress-fill {
+    width: 0;
+}
+
+.security-tools-scan-status.is-error {
+    color: var(--st-danger);
+}
+
+.security-tools-scan-frame {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
 }

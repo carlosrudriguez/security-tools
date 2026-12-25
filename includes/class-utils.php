@@ -97,9 +97,6 @@ class Security_Tools_Utils {
     // Capability required for plugin settings
     const REQUIRED_CAPABILITY = 'manage_options';
 
-    // Settings group name (legacy - kept for backwards compatibility)
-    const SETTINGS_GROUP = 'security_tools_options_group';
-
     /**
      * ==========================================================================
      * SETTINGS GROUP CONSTANTS (Version 2.0)
@@ -500,7 +497,8 @@ class Security_Tools_Utils {
             $is_safe         = $is_alphanumeric || '_' === $char || '-' === $char;
             $is_bad_start    = ( 0 === $i && ( ( $ord >= 48 && $ord <= 57 ) || '-' === $char ) );
 
-            if ( $is_safe && ! $is_bad_start ) {
+            // Bytes of multibyte characters are valid in identifiers and must stay together.
+            if ( $ord >= 128 || ( $is_safe && ! $is_bad_start ) ) {
                 $result .= $char;
                 continue;
             }
@@ -526,7 +524,7 @@ class Security_Tools_Utils {
         for ( $i = 0; $i < $length; $i++ ) {
             $char = $value[ $i ];
 
-            if ( preg_match( '/[a-zA-Z0-9 _-]/', $char ) ) {
+            if ( ord( $char ) >= 128 || preg_match( '/[a-zA-Z0-9 _-]/', $char ) ) {
                 $result .= $char;
                 continue;
             }

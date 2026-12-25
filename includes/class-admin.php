@@ -38,20 +38,6 @@ class Security_Tools_Admin {
     private $admin_page;
 
     /**
-     * Admin settings instance
-     *
-     * @var Security_Tools_Admin_Settings
-     */
-    private $admin_settings;
-
-    /**
-     * Admin notices instance
-     *
-     * @var Security_Tools_Admin_Notices
-     */
-    private $admin_notices;
-
-    /**
      * Get the singleton instance
      *
      * @since  1.2
@@ -83,9 +69,10 @@ class Security_Tools_Admin {
      * @return void
      */
     private function init_components() {
-        $this->admin_settings = new Security_Tools_Admin_Settings();
-        $this->admin_notices  = new Security_Tools_Admin_Notices();
-        $this->admin_page     = new Security_Tools_Admin_Page();
+        // Settings and notices register their own hooks on construction.
+        new Security_Tools_Admin_Settings();
+        new Security_Tools_Admin_Notices();
+        $this->admin_page = new Security_Tools_Admin_Page();
     }
 
     /**
@@ -93,7 +80,6 @@ class Security_Tools_Admin {
      *
      * @since 1.2
      * @since 2.1 Added autohide menu functionality
-     * @since 2.4 Added pre-processing for empty array options
      * @return void
      */
     private function register_hooks() {
@@ -114,10 +100,6 @@ class Security_Tools_Admin {
 
         // Handle settings reset
         add_action( 'admin_init', array( $this, 'handle_reset' ) );
-
-        // Pre-process empty array options before Settings API runs
-        // Priority 5 ensures this runs before register_settings (priority 10)
-        add_action( 'admin_init', array( $this, 'preprocess_empty_array_options' ), 5 );
     }
 
     /**
@@ -306,18 +288,13 @@ class Security_Tools_Admin {
         }
 
         if ( $is_metaboxes_page ) {
-            $loader     = Security_Tools_Loader::get_instance();
-            $feature    = $loader->get_feature( 'hide_metaboxes' );
-            $post_types = $feature ? $feature->get_scannable_post_types() : array();
-
             wp_localize_script(
                 'security-tools-admin',
                 'securityToolsScan',
                 array(
-                    'nonce'     => wp_create_nonce( 'security_tools_manual_scan' ),
-                    'ajaxurl'   => admin_url( 'admin-ajax.php' ),
-                    'postTypes' => $post_types,
-                    'strings'   => array(
+                    'nonce'   => wp_create_nonce( 'security_tools_manual_scan' ),
+                    'ajaxurl' => admin_url( 'admin-ajax.php' ),
+                    'strings' => array(
                         'scanning'   => __( 'Scanning...', 'security-tools' ),
                         'complete'   => __( 'Scan complete!', 'security-tools' ),
                         'error'      => __( 'Scan error. Please try again.', 'security-tools' ),
@@ -395,121 +372,65 @@ class Security_Tools_Admin {
     }
 
     /**
-     * Deny settings submissions from administrators whose access was revoked.
+     * Deny settings submissions from administrators without Security Tools access.
      *
-     * The menu check does not protect forms already open in another browser tab.
+     * The menu check does not protect forms already open in another browser tab,
+     * nor the unrestricted option list posted by the All Settings screen.
      *
      * @return void
      */
     public function guard_settings_submission() {
         global $pagenow;
 
-        if ( 'options.php' !== $pagenow || ! isset( $_POST['option_page'] ) || ! is_string( $_POST['option_page'] ) ) {
+        if ( 'options.php' !== $pagenow || Security_Tools_Utils::current_user_can_manage() ) {
             return;
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WordPress verifies the Settings API nonce after admin_init.
-        $option_page = sanitize_text_field( wp_unslash( $_POST['option_page'] ) );
+        $this->strip_plugin_options_from_request();
+
+        // Core reads option_page from the query string as well as the body.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress verifies the Settings API nonce after admin_init.
+        if ( ! isset( $_REQUEST['option_page'] ) || ! is_string( $_REQUEST['option_page'] ) ) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $option_page = sanitize_text_field( wp_unslash( $_REQUEST['option_page'] ) );
 
         foreach ( Security_Tools_Utils::get_all_page_slugs() as $page_slug ) {
             if ( $option_page === Security_Tools_Utils::get_settings_group_for_page( $page_slug ) ) {
-                if ( ! Security_Tools_Utils::current_user_can_manage() ) {
-                    wp_die( esc_html__( 'You are not allowed to manage Security Tools settings.', 'security-tools' ), '', array( 'response' => 403 ) );
-                }
-
-                return;
+                wp_die( esc_html__( 'You are not allowed to manage Security Tools settings.', 'security-tools' ), '', array( 'response' => 403 ) );
             }
         }
     }
 
     /**
-     * Pre-process empty array options before Settings API runs
+     * Remove plugin options from the free-form option list core accepts.
      *
-     * WordPress Settings API only triggers sanitize callbacks when an option
-     * key exists in $_POST. For array options stored via checkbox arrays or
-     * tokenfield inputs, if all items are unchecked/removed, the key won't
-     * exist in $_POST and the option won't be updated (stays at old value).
+     * Non-ASCII names are dropped too: database collations can match them to plugin options.
      *
-     * This method detects when a form section was rendered (via marker fields)
-     * but the array option is missing from $_POST, and initializes it as an
-     * empty array so the sanitize callback will be triggered.
-     *
-     * @since 2.4
      * @return void
      */
-    public function preprocess_empty_array_options() {
-        // Only process during settings form submissions to options.php
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by Settings API
-        if ( ! isset( $_POST['option_page'] ) ) {
+    private function strip_plugin_options_from_request() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WordPress verifies the nonce after admin_init.
+        if ( ! isset( $_POST['page_options'] ) || ! is_string( $_POST['page_options'] ) ) {
             return;
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by Settings API
-        $option_page = sanitize_text_field( wp_unslash( $_POST['option_page'] ) );
+        $allowed = array();
 
-        $rules = array(
-            Security_Tools_Utils::SETTINGS_GROUP_GENERAL => array(
-                array(
-                    'marker' => 'security_tools_authorized_admins_rendered',
-                    'option' => Security_Tools_Utils::OPTION_AUTHORIZED_ADMINS,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_ADMINS => array(
-                array(
-                    'marker' => '',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_ADMINS,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_PLUGINS => array(
-                array(
-                    'marker' => '',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_PLUGINS,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_THEMES => array(
-                array(
-                    'marker' => '',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_THEMES,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_WIDGETS => array(
-                array(
-                    'marker' => 'security_tools_rendered_widgets',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_WIDGETS,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_ADMIN_BAR => array(
-                array(
-                    'marker' => '',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR,
-                ),
-                array(
-                    'marker' => 'security_tools_admin_bar_css_rendered',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR_CSS,
-                ),
-            ),
-            Security_Tools_Utils::SETTINGS_GROUP_METABOXES => array(
-                array(
-                    'marker' => 'security_tools_rendered_metaboxes',
-                    'option' => Security_Tools_Utils::OPTION_HIDDEN_METABOXES,
-                ),
-            ),
-        );
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        foreach ( explode( ',', wp_unslash( $_POST['page_options'] ) ) as $name ) {
+            $name = trim( $name );
 
-        if ( ! isset( $rules[ $option_page ] ) ) {
-            return;
-        }
-
-        foreach ( $rules[ $option_page ] as $rule ) {
-            if ( ! empty( $rule['marker'] ) && ! isset( $_POST[ $rule['marker'] ] ) ) {
+            if ( preg_match( '/[^\x20-\x7E]/', $name ) || 0 === stripos( $name, 'security_tools' ) ) {
                 continue;
             }
 
-            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by Settings API
-            if ( ! isset( $_POST[ $rule['option'] ] ) ) {
-                $_POST[ $rule['option'] ] = array();
-            }
+            $allowed[] = $name;
         }
+
+        $_POST['page_options'] = wp_slash( implode( ',', $allowed ) );
     }
 
     /**

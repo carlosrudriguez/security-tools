@@ -34,6 +34,11 @@ class Security_Tools_Feature_Updates {
      */
     public function __construct() {
         add_action( 'init', array( $this, 'maybe_disable_updates' ) );
+
+        // Core schedules its checks on init before the callback above runs.
+        if ( Security_Tools_Utils::get_bool_option( Security_Tools_Utils::OPTION_DISABLE_UPDATES ) ) {
+            remove_action( 'init', 'wp_schedule_update_checks' );
+        }
     }
 
     /**
@@ -66,6 +71,12 @@ class Security_Tools_Feature_Updates {
         add_filter( 'pre_site_transient_update_plugins', array( $this, 'disable_theme_plugin_check' ) );
         add_filter( 'pre_transient_update_core', array( $this, 'disable_core_check' ) );
         add_filter( 'pre_site_transient_update_core', array( $this, 'disable_core_check' ) );
+
+        // Opening these screens would still query api.wordpress.org.
+        foreach ( array( 'plugins.php', 'themes.php', 'update.php', 'update-core.php' ) as $page ) {
+            remove_action( 'load-' . $page, 'wp_update_plugins' );
+            remove_action( 'load-' . $page, 'wp_update_themes' );
+        }
     }
 
     /**
@@ -75,7 +86,6 @@ class Security_Tools_Feature_Updates {
      */
     private function disable_auto_updates() {
         add_filter( 'auto_update_core', '__return_false' );
-        add_filter( 'wp_auto_update_core', '__return_false' );
         add_filter( 'allow_minor_auto_core_updates', '__return_false' );
         add_filter( 'allow_major_auto_core_updates', '__return_false' );
         add_filter( 'allow_dev_auto_core_updates', '__return_false' );
@@ -101,7 +111,6 @@ class Security_Tools_Feature_Updates {
      * @since 1.2
      */
     private function disable_update_crons() {
-        remove_action( 'init', 'wp_schedule_update_checks' );
         wp_clear_scheduled_hook( 'wp_update_plugins' );
         wp_clear_scheduled_hook( 'wp_update_themes' );
         wp_clear_scheduled_hook( 'wp_version_check' );

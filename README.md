@@ -25,7 +25,7 @@
 
 ## 🚀 Quick Start (MU Plugin)
 
-1. Download and extract the [v2.6.4 installation ZIP](https://github.com/carlosrudriguez/security-tools/releases/download/v2.6.4/security-tools-2.6.4.zip).
+1. Download and extract the [v2.6.5 installation ZIP](https://github.com/carlosrudriguez/security-tools/releases/download/v2.6.5/security-tools-2.6.5.zip).
 2. Using your host's file manager or SFTP, copy both `security-tools-loader.php` and the **unversioned** `security-tools` folder into `wp-content/mu-plugins/`. They must sit beside each other:
 
    ```text
@@ -58,6 +58,7 @@
 ### Login Hardening
 - **Hide Login Page** with a custom slug
 - Default login routes return **404** for non‑logged users
+- Password-protected posts keep working without revealing the custom URL
 
 ### Admin UI Hiding
 - **Admins:** hide selected administrator accounts from the Users list; this is separate from Security Tools access
@@ -84,7 +85,7 @@
 
 ## Compatibility
 
-Version 2.6.4 uses WordPress's current `core/editor` panel API for block editor metabox hiding. The plugin was checked locally with WordPress 7.1.2; browser verification of editor screens remains site-specific.
+Version 2.6.5 was checked locally with WordPress 7.2 and PHP 8.4. Multisite, subdirectory installs, block themes and Wordfence were not tested for this release.
 
 ---
 

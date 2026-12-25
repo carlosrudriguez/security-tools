@@ -77,17 +77,25 @@ class Security_Tools_Feature_Hide_Admins {
             return $views;
         }
 
-        $hidden_count = count( $hidden );
+        // Deleted or demoted accounts are not part of the counts being adjusted.
+        $hidden_users  = array_filter( array_map( 'get_userdata', $hidden ) );
+        $hidden_admins = array_filter( $hidden_users, function( $user ) {
+            return in_array( 'administrator', $user->roles, true );
+        } );
+        $hidden_counts = array(
+            'all'           => count( $hidden_users ),
+            'administrator' => count( $hidden_admins ),
+        );
 
         foreach ( $views as $key => $view ) {
             $views[ $key ] = preg_replace_callback(
                 '/\((\d+)\)/',
-                function( $matches ) use ( $hidden_count, $key ) {
+                function( $matches ) use ( $hidden_counts, $key ) {
                     $total = intval( $matches[1] );
 
                     // Adjust count for administrator and all views
-                    if ( $key === 'administrator' || $key === 'all' ) {
-                        return '(' . max( 0, $total - $hidden_count ) . ')';
+                    if ( isset( $hidden_counts[ $key ] ) ) {
+                        return '(' . max( 0, $total - $hidden_counts[ $key ] ) . ')';
                     }
 
                     return $matches[0];
@@ -107,7 +115,8 @@ class Security_Tools_Feature_Hide_Admins {
      * @return WP_User_Query Modified query
      */
     public function filter_users_query( $query ) {
-        if ( ! is_admin() || ! ( $query instanceof WP_User_Query ) ) {
+        // Plugins may query users before wp-admin has loaded the screen API.
+        if ( ! is_admin() || ! function_exists( 'get_current_screen' ) || ! ( $query instanceof WP_User_Query ) ) {
             return $query;
         }
 
@@ -119,8 +128,7 @@ class Security_Tools_Feature_Hide_Admins {
         $hidden = $this->get_hidden_admins();
 
         if ( ! empty( $hidden ) ) {
-            $existing_exclude = $query->get( 'exclude' );
-            $existing_exclude = is_array( $existing_exclude ) ? $existing_exclude : array();
+            $existing_exclude = wp_parse_id_list( $query->get( 'exclude' ) );
 
             $query->set( 'exclude', array_values( array_unique( array_merge( $existing_exclude, $hidden ) ) ) );
         }
@@ -145,11 +153,9 @@ class Security_Tools_Feature_Hide_Admins {
         $hidden = $this->get_hidden_admins();
 
         if ( ! empty( $hidden ) ) {
-            if ( ! empty( $args['exclude'] ) ) {
-                $args['exclude'] = array_merge( $args['exclude'], $hidden );
-            } else {
-                $args['exclude'] = $hidden;
-            }
+            $existing_exclude = empty( $args['exclude'] ) ? array() : wp_parse_id_list( $args['exclude'] );
+
+            $args['exclude'] = array_merge( $existing_exclude, $hidden );
         }
 
         return $args;

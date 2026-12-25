@@ -122,7 +122,7 @@ class Security_Tools_Feature_Notices {
     /**
      * Hide notices using JavaScript (for dynamically added notices)
      *
-     * Uses MutationObserver to catch notices added after page load.
+     * Hides notices present at load; the inline CSS covers later ones.
      *
      * @since 1.2
      * @return void

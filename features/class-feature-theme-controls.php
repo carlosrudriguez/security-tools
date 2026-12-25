@@ -62,6 +62,25 @@ class Security_Tools_Feature_Theme_Controls {
 
         // Enforce the policy for code paths that check capabilities directly.
         add_filter( 'user_has_cap', array( $this, 'filter_theme_capabilities' ), 10, 4 );
+
+        // customize is a meta capability, so user_has_cap cannot deny it.
+        add_filter( 'map_meta_cap', array( $this, 'deny_customizer' ), 10, 2 );
+    }
+
+    /**
+     * Refuse the Customizer, including its preview and AJAX save paths.
+     *
+     * @since 2.6.5
+     * @param array  $caps Primitive capabilities required.
+     * @param string $cap  Capability being checked.
+     * @return array
+     */
+    public function deny_customizer( $caps, $cap ) {
+        if ( 'customize' === $cap ) {
+            $caps[] = 'do_not_allow';
+        }
+
+        return $caps;
     }
 
     /**
@@ -73,7 +92,6 @@ class Security_Tools_Feature_Theme_Controls {
         remove_submenu_page( 'themes.php', 'theme-install.php' );
         remove_submenu_page( 'themes.php', 'theme-editor.php' );
         remove_submenu_page( 'themes.php', 'customize.php' );
-        remove_menu_page( 'site-editor.php' );
 
         // Remove customize from submenu
         global $submenu;
@@ -167,10 +185,6 @@ class Security_Tools_Feature_Theme_Controls {
      * @since 1.2
      */
     public function hide_menus_js() {
-        if ( ! is_admin() ) {
-            return;
-        }
-
         wp_enqueue_script(
             'security-tools-hide-theme-menus',
             SECURITY_TOOLS_URL . 'assets/js/hide-theme-menus.js',
@@ -186,7 +200,10 @@ class Security_Tools_Feature_Theme_Controls {
      * @since 1.2
      */
     public function block_actions() {
-        if ( Security_Tools_Utils::is_settings_page() ) {
+        // Plugin-provided screens (?page=) reuse these action names and never
+        // reach core's handlers, because admin.php renders them and exits.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( Security_Tools_Utils::is_settings_page() || isset( $_GET['page'] ) ) {
             return;
         }
 
@@ -205,8 +222,7 @@ class Security_Tools_Feature_Theme_Controls {
             return;
         }
 
-        $action  = $this->get_request_action( 'action' );
-        $action2 = $this->get_request_action( 'action2' );
+        $action = $this->get_request_action( 'action' );
 
         $blocked_single_actions = array(
             'activate',
@@ -216,14 +232,6 @@ class Security_Tools_Feature_Theme_Controls {
         );
 
         if ( in_array( $action, $blocked_single_actions, true ) ) {
-            wp_die( __( 'Theme management has been disabled by site policy.', 'security-tools' ), '', array( 'back_link' => true ) );
-        }
-
-        $blocked_bulk_actions = array(
-            'delete-selected-themes',
-        );
-
-        if ( in_array( $action, $blocked_bulk_actions, true ) || in_array( $action2, $blocked_bulk_actions, true ) ) {
             wp_die( __( 'Theme management has been disabled by site policy.', 'security-tools' ), '', array( 'back_link' => true ) );
         }
     }
@@ -259,9 +267,7 @@ class Security_Tools_Feature_Theme_Controls {
      */
     public function filter_theme_capabilities( $allcaps, $caps, $args, $user ) {
         $blocked_caps = array(
-            'customize',
             'delete_themes',
-            'edit_css',
             'edit_themes',
             'install_themes',
             'upload_themes',

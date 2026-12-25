@@ -61,6 +61,27 @@ class Security_Tools_Feature_Plugin_Controls {
 
         // Enforce the policy for code paths that check capabilities directly.
         add_filter( 'user_has_cap', array( $this, 'filter_plugin_capabilities' ), 10, 4 );
+
+        // Activation also happens over REST and AJAX, which block_actions() never sees.
+        add_filter( 'map_meta_cap', array( $this, 'deny_plugin_activation' ), 10, 2 );
+    }
+
+    /**
+     * Refuse activating or deactivating individual plugins.
+     *
+     * The plural activate_plugins capability stays, so the Plugins screen remains reachable.
+     *
+     * @since 2.6.5
+     * @param array  $caps Primitive capabilities required.
+     * @param string $cap  Capability being checked.
+     * @return array
+     */
+    public function deny_plugin_activation( $caps, $cap ) {
+        if ( in_array( $cap, array( 'activate_plugin', 'deactivate_plugin' ), true ) ) {
+            $caps[] = 'do_not_allow';
+        }
+
+        return $caps;
     }
 
     /**
@@ -151,7 +172,10 @@ class Security_Tools_Feature_Plugin_Controls {
      * @since 1.2
      */
     public function block_actions() {
-        if ( Security_Tools_Utils::is_settings_page() ) {
+        // Plugin-provided screens (?page=) reuse these action names and never
+        // reach core's handlers, because admin.php renders them and exits.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( Security_Tools_Utils::is_settings_page() || isset( $_GET['page'] ) ) {
             return;
         }
 

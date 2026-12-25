@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Security Tools v2.6.4 - Documentation</title>
+    <title>Security Tools v2.6.5 - Documentation</title>
     <style>
         /* 
          * Security Tools - Documentation Styles
@@ -310,7 +310,7 @@
         <nav class="sidebar">
             <div class="sidebar-header">
                 <h2 class="sidebar-title">Security Tools</h2>
-                <div class="sidebar-meta">Version 2.6.4 | By Carlos Rodríguez</div>
+                <div class="sidebar-meta">Version 2.6.5 | By Carlos Rodríguez</div>
             </div>
             <div id="toc">
                 <a href="#overview" class="nav-link">Overview</a>
@@ -338,7 +338,7 @@
 
                 <header class="hero" id="top">
                     <h1 style="border:none; margin-bottom: 10px;">Security Tools <span
-                            style="font-weight:normal; font-size: 0.6em; color:#646970;">v2.6.4</span></h1>
+                            style="font-weight:normal; font-size: 0.6em; color:#646970;">v2.6.5</span></h1>
                     <p class="hero-subtitle">A Must-Use WordPress Plugin for Security Management and Administrative
                         Control</p>
                 </header>
@@ -377,7 +377,7 @@
 
                     <h3>As a Must-Use Plugin</h3>
                     <ol>
-                        <li>Download and extract the <a href="https://github.com/carlosrudriguez/security-tools/releases/download/v2.6.4/security-tools-2.6.4.zip">v2.6.4 installation ZIP</a>.
+                        <li>Download and extract the <a href="https://github.com/carlosrudriguez/security-tools/releases/download/v2.6.5/security-tools-2.6.5.zip">v2.6.5 installation ZIP</a>.
                             Choose this installation ZIP rather than GitHub's automatic source archives.</li>
                         <li>Using your host's file manager or SFTP, copy both <code>security-tools-loader.php</code>
                             and the <code>security-tools</code> folder into <code>wp-content/mu-plugins/</code>.
@@ -601,14 +601,16 @@
                         <li><strong>Disable Emails:</strong> blocks all outgoing emails, including password resets.</li>
                         <li><strong>Disable Email Verification:</strong> removes the email verification prompt.</li>
                         <li><strong>Disable Plugin/Theme Controls:</strong> prevents installing, editing, or changing plugins/themes.</li>
-                        <li><strong>Disable Comments:</strong> removes comment functionality across the site.</li>
+                        <li><strong>Disable Comments:</strong> removes comment functionality across the site, including the
+                            Recent Comments widget and the Latest Comments block.</li>
                         <li><strong>Disable Frontend Admin Bar:</strong> hides the admin bar on the front-end.</li>
                     </ul>
 
                     <p><strong>Hide Login Page</strong> lets you set a custom login URL. If enabled, visiting standard
                         WordPress login routes such as <code>wp-login.php</code>, <code>/login</code>, or
                         unauthenticated <code>/wp-admin/</code> returns a safe 404 for non-logged-in users. Always test
-                        the new URL in an incognito window and bookmark it.</p>
+                        the new URL in an incognito window and bookmark it. Visitors can still unlock password-protected
+                        posts.</p>
 
                     <h3>Admins</h3>
                     <p>Hides selected administrator accounts from the Users list. Hidden admins retain their WordPress
@@ -633,8 +635,9 @@
                     <h3>Metaboxes</h3>
                     <p>Hides meta boxes on post/page editors. The plugin discovers metaboxes automatically when you edit
                         content. If some metaboxes are missing, use the <strong>Scan for Metaboxes</strong> button to
-                        load all post types and build a complete list.</p>
-                    <p>Version 2.6.4 uses the current WordPress block editor panel API for compatibility with
+                        load all post types and add what it finds. A scan never removes entries, so metaboxes from removed
+                        plugins can stay listed.</p>
+                    <p>Since version 2.6.4, the plugin uses the current WordPress block editor panel API for compatibility with
                         WordPress 7.1.2.</p>
 
                     <h3>Wordfence Integration</h3>
@@ -788,8 +791,9 @@ get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES ); <span style="co
                     </div>
                     <div class="card">
                         <h3 style="margin-top:0">Can I recover if I lock myself out?</h3>
-                        <p>Yes. Rename or remove the <code>security-tools</code> folder in <code>mu-plugins</code> or
-                            disable the relevant option in the database.</p>
+                        <p>Yes. Rename or remove the <code>security-tools-loader.php</code> file in <code>mu-plugins</code>,
+                            or disable the relevant option in the database. Do not remove only the
+                            <code>security-tools</code> folder: the loader would then stop the site with a fatal error.</p>
                     </div>
                 </section>
 
@@ -804,9 +808,9 @@ get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES ); <span style="co
                     </div>
                     <div class="card">
                         <h3 style="margin-top:0">I forgot my custom login URL</h3>
-                        <p>Disable the feature by renaming the plugin folder:</p>
-                        <p><code>wp-content/mu-plugins/security-tools</code></p>
-                        <p>Then log in at <code>wp-login.php</code>, restore the folder, and update the setting.</p>
+                        <p>Disable the plugin by renaming its loader file:</p>
+                        <p><code>wp-content/mu-plugins/security-tools-loader.php</code></p>
+                        <p>Then log in at <code>wp-login.php</code>, restore the file name, and update the setting.</p>
                     </div>
                     <div class="card">
                         <h3 style="margin-top:0">Wordfence 2FA tabs are still visible on Users</h3>
@@ -898,7 +902,7 @@ get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES ); <span style="co
                             emails, you will be unable to access your dashboard via standard means.</p>
                         <ul>
                             <li><strong>Recovery:</strong> You must access your server via FTP/SFTP and rename or delete
-                                the <code>wp-content/mu-plugins/security-tools</code> directory to disable the plugin
+                                the <code>wp-content/mu-plugins/security-tools-loader.php</code> file to disable the plugin
                                 and restore default WordPress behavior.</li>
                         </ul>
 

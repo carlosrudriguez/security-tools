@@ -167,7 +167,8 @@ class Security_Tools_Feature_Admin_Bar {
     public function add_hide_css() {
         $hidden = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR );
 
-        if ( empty( $hidden ) ) {
+        // Without a bar there is nothing to hide, and visitors must not see the list.
+        if ( empty( $hidden ) || ! is_admin_bar_showing() ) {
             return;
         }
 
@@ -220,7 +221,7 @@ class Security_Tools_Feature_Admin_Bar {
     public function add_css_id_hide_styles() {
         $hidden_css = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_ADMIN_BAR_CSS );
 
-        if ( empty( $hidden_css ) ) {
+        if ( empty( $hidden_css ) || ! is_admin_bar_showing() ) {
             return;
         }
 
@@ -373,10 +374,7 @@ class Security_Tools_Feature_Admin_Bar {
                             continue;
                         }
 
-                        $items[ $node->id ] = array(
-                            'title' => $title,
-                            'href'  => isset( $node->href ) ? $node->href : '',
-                        );
+                        $items[ $node->id ] = array( 'title' => $title );
                     }
                 }
             }

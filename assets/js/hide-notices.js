@@ -15,20 +15,7 @@
             notices.hide();
         }
 
+        // Notices added later are covered by the feature's inline CSS.
         hideNotices();
-
-        if (typeof MutationObserver === 'undefined' || !document.body) {
-            return;
-        }
-
-        var observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-                if (mutation.type === 'childList') {
-                    hideNotices();
-                }
-            });
-        });
-
-        observer.observe(document.body, { childList: true, subtree: true });
     });
 })(jQuery);

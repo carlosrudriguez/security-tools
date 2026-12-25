@@ -66,7 +66,8 @@ class Security_Tools_Feature_Hide_Metaboxes {
         // Skip hiding during manual scan mode
         // This allows the discovery script to capture ALL metaboxes including hidden ones
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ( isset( $_GET['security_tools_scan'] ) && '1' === sanitize_key( wp_unslash( $_GET['security_tools_scan'] ) ) ) {
+        if ( isset( $_GET['security_tools_scan'] ) && '1' === sanitize_key( wp_unslash( $_GET['security_tools_scan'] ) )
+            && Security_Tools_Utils::current_user_can_manage() ) {
             return;
         }
 
@@ -83,8 +84,8 @@ class Security_Tools_Feature_Hide_Metaboxes {
         // Also try on do_meta_boxes for extra coverage (some plugins add late)
         add_action( 'do_meta_boxes', array( $this, 'remove_metaboxes' ), 999 );
         
-        // CSS fallback for stubborn metaboxes
-        add_action( 'admin_head', array( $this, 'hide_metaboxes_css' ), 999 );
+        // CSS fallback for stubborn metaboxes. Must be added before styles print.
+        add_action( 'admin_enqueue_scripts', array( $this, 'hide_metaboxes_css' ), 999 );
         
         // JavaScript fallback for Classic Editor (catches late-loading metaboxes)
         add_action( 'admin_enqueue_scripts', array( $this, 'hide_metaboxes_js' ) );
@@ -205,6 +206,13 @@ class Security_Tools_Feature_Hide_Metaboxes {
      * @since 2.5 Expanded panel mapping for more comprehensive coverage
      */
     public function hide_gutenberg_panels() {
+        // The block widget editor and Customizer have no metaboxes, and core
+        // warns when wp-editor is enqueued on them.
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        if ( $screen && in_array( $screen->id, array( 'widgets', 'customize' ), true ) ) {
+            return;
+        }
+
         $hidden = Security_Tools_Utils::get_array_option( Security_Tools_Utils::OPTION_HIDDEN_METABOXES );
 
         if ( empty( $hidden ) ) {
@@ -476,7 +484,8 @@ class Security_Tools_Feature_Hide_Metaboxes {
      * AJAX handler for completing manual scan
      *
      * Called after all post type edit screens have been loaded.
-     * Cleans up metaboxes that were not detected during the scan.
+     * Adds what the scan found to the saved list; nothing is removed, because
+     * one post per type cannot show every metabox.
      *
      * @since 2.5
      */
@@ -494,33 +503,54 @@ class Security_Tools_Feature_Hide_Metaboxes {
         $action_type = isset( $_POST['scan_action'] ) ? sanitize_key( wp_unslash( $_POST['scan_action'] ) ) : '';
 
         if ( 'start' === $action_type ) {
-            // Use a temporary buffer so an interrupted scan does not erase existing discoveries.
+            // Collect this scan's findings apart; they are merged when it completes.
             update_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES_SCAN_BUFFER, array(), false );
 
             // Get all scannable post types
             $post_types = $this->get_scannable_post_types();
 
-            wp_send_json_success( array(
-                'post_types' => $post_types,
-                'total'      => count( $post_types ),
-            ) );
+            wp_send_json_success( array( 'post_types' => $post_types ) );
 
         } elseif ( 'complete' === $action_type ) {
-            $discovered = get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES_SCAN_BUFFER, array() );
-            if ( ! is_array( $discovered ) ) {
-                $discovered = array();
+            // No buffer means no scan is open; keep the saved discoveries.
+            $scanned = get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES_SCAN_BUFFER, false );
+            if ( ! is_array( $scanned ) ) {
+                wp_send_json_error( 'No scan in progress' );
             }
 
-            update_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES, $discovered, false );
+            $this->add_scanned_metaboxes( $scanned );
             delete_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES_SCAN_BUFFER );
 
-            wp_send_json_success( array(
-                'count'   => count( $discovered ),
-                'message' => 'Scan complete',
-            ) );
+            wp_send_json_success( array( 'count' => count( $scanned ) ) );
         }
 
         wp_send_json_error( 'Invalid action' );
+    }
+
+    /**
+     * Add the metaboxes found by a scan to the saved list
+     *
+     * The scan's title and context are newer, so they win; post types add up.
+     *
+     * @since  2.6.5
+     * @param  array $scanned Metaboxes found by the scan, keyed by ID
+     * @return void
+     */
+    private function add_scanned_metaboxes( array $scanned ) {
+        $discovered = get_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES, array() );
+        if ( ! is_array( $discovered ) ) {
+            $discovered = array();
+        }
+
+        foreach ( $scanned as $id => $data ) {
+            if ( ! empty( $discovered[ $id ]['post_types'] ) ) {
+                $data['post_types'] = array_values( array_unique( array_merge( $discovered[ $id ]['post_types'], $data['post_types'] ) ) );
+            }
+
+            $discovered[ $id ] = $data;
+        }
+
+        update_option( Security_Tools_Utils::OPTION_DISCOVERED_METABOXES, $discovered, false );
     }
 
     /**
